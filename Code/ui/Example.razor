@@ -1,5 +1,7 @@
 @using Sandbox
 @using Sandbox.UI
+@using System
+@using System.Collections.Generic
 
 @namespace PanelRenderTarget
 @inherits ScreenPanel
@@ -16,7 +18,17 @@
 		<TextEntry @onclick=@TestClick Value:Bind=@test placeholder="Quantitée" />
 	</div>
 
-	
+	<div class="select-debug">
+		<div>Test DropDown</div>
+		<DropDown @ref="SelectControl"
+			Options="@SelectOptions"
+			Value="@SelectedValue"
+			ValueChanged="@OnSelectChanged" />
+		<div>Valeur du controle : @SelectControl?.Value</div>
+		<div>Valeur recue : @SelectedValue</div>
+		<div>Callbacks ValueChanged : @SelectChangeCount</div>
+		<div>Dernier changement : @LastSelectChange</div>
+	</div>
 
 	<div class="cursor" style="left:@CursorLeft; top:@CursorTop;"></div>
 	
@@ -28,6 +40,25 @@
 	public bool IsHovering { get; private set; }
 	public bool IsPressed { get; private set; }
 	public int ClickCount { get; private set; }
+	private DropDown SelectControl { get; set; }
+	private readonly List<Option> SelectOptions = new()
+	{
+		new Option( "Choisir une option", "" ),
+		new Option( "Option A", "a" ),
+		new Option( "Option B", "b" ),
+		new Option( "Option C", "c" )
+	};
+	private string SelectedValue { get; set; } = "";
+	private int SelectChangeCount { get; set; }
+	private string LastSelectChange { get; set; } = "Aucun";
+
+	private void OnSelectChanged( string value )
+	{
+		SelectedValue = value;
+		SelectChangeCount++;
+		LastSelectChange = $"{DateTime.Now:HH:mm:ss.fff} : {value}";
+		StateHasChanged();
+	}
 
 	private string CursorLeft => $"{MousePosition.x}px";
 	private string CursorTop => $"{MousePosition.y}px";
@@ -134,6 +165,17 @@
 		background-color: red;
 		border-radius: 50%;
 		transform: translate(-50% -50%);
+	}
+
+	.select-debug {
+		position: absolute;
+		left: 500px;
+		top: 140px;
+		width: 650px;
+		flex-direction: column;
+		gap: 12px;
+		font-size: 24px;
+		color: #9fd4ff;
 	}
 
 	TextEntry {

@@ -53,7 +53,8 @@ public class TargetPanelSystem : GameObjectSystem<TargetPanelSystem>
 				camera.ScreenRect.Size.x * 0.5f,
 				camera.ScreenRect.Size.y * 0.5f
 			);
-			var ray = camera.ScreenPixelToRay( screenCenter );
+			var pointerPosition = screen.ScreenCursorInteraction ? Mouse.Position : screenCenter;
+			var ray = camera.ScreenPixelToRay( pointerPosition );
 			var touch = worldBounds.Trace( ray, screen.TraceDistance, out _ );
 
 			if ( screen.UpdateWhenNotFocused == false && !touch && initPassed )

@@ -1,4 +1,5 @@
 {
+  "guid": "3106e680-0095-0000-20e6-063195000000",
   "publish": {
     "Enabled": false,
     "ProjectConfig": {
@@ -13,8 +14,12 @@
       "EditorReferences": [],
       "Mounts": null,
       "IsStandaloneOnly": false,
+      "AI": {
+        "EnableMcpCommunication": true
+      },
       "Metadata": {
-        "SingleAssetSource": "materials/screen.vmat"
+        "SingleAssetSource": "materials/screen.vmat",
+        "ParentPackage": "dicta.horizon"
       }
     }
   }

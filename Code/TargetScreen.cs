@@ -124,10 +124,11 @@ public class TargetScreen : Component, Component.DontExecuteOnServer, ITargetScr
 	private void CreatePanel()
 	{
 		var bounds = new Rect( 0, 0, ScreenTextureSize.x, ScreenTextureSize.y );
-
+		
 		_rootPanel = new TargetRootPanel
 		{
 			RenderedManually = true,
+			IsWorldPanel = true,
 			FixedBounds = bounds,
 			FixedScale = 1f,
 			PanelBounds = bounds,

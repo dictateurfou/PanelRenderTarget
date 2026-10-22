@@ -9,6 +9,7 @@ public class TargetPanelInput
 	private Panel _hovered;
 	private Panel _active;
 	private bool _lastMouseDown;
+	private bool _suppressClick;
 
 	private Panel _potentialDrag;
 
@@ -59,6 +60,8 @@ public class TargetPanelInput
 
 		if ( mouseDown && !_lastMouseDown )
 		{
+			// A second click on an open popup button closes it without reopening on release.
+			_suppressClick = screenRoot?.CloseLocalPopups( target ) == true;
 			_active = _hovered;
 
 			if ( _active != null )
@@ -96,7 +99,7 @@ public class TargetPanelInput
 					CreateMouseEvent( "onmouseup", _active, mousePos, "mouseleft" )
 				);
 
-				if ( _active == _hovered )
+				if ( _active == _hovered && !_suppressClick )
 				{
 					_active.CreateEvent(
 						CreateMouseEvent( "onclick", _active, mousePos, "mouseleft" )
@@ -136,6 +139,7 @@ public class TargetPanelInput
 		}
 
 		_lastMouseDown = false;
+		_suppressClick = false;
 	}
 
 	private void SetHovered( Panel current )
