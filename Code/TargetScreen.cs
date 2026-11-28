@@ -52,12 +52,6 @@ public class TargetScreen : Component, Component.DontExecuteOnServer, ITargetScr
 	private uint[] _cachedIndices;
 	private Model _cachedMeshModel;
 	private TriangleMaterialRange[] _cachedTriangleMaterialRanges = Array.Empty<TriangleMaterialRange>();
-	private double _tracePerfAccumMs;
-	private double _tracePerfMaxMs;
-	private double _tracePerfCacheAccumMs;
-	private double _tracePerfTrianglesAccumMs;
-	private int _tracePerfSamples;
-	private TimeSince _tracePerfLogTimer;
 
 	private readonly struct TriangleMaterialRange
 	{
@@ -214,18 +208,15 @@ public class TargetScreen : Component, Component.DontExecuteOnServer, ITargetScr
 	private bool TryGetPanelPositionFromMeshRaycast( Ray ray, out Vector2 panelPos )
 	{
 		using var scope = Sandbox.Diagnostics.Performance.Scope( "TargetScreen.MouseTrace" );
-		var totalTimer = Sandbox.Diagnostics.FastTimer.StartNew();
 		panelPos = default;
 
-		var cacheTimer = Sandbox.Diagnostics.FastTimer.StartNew();
-		RefreshMeshCache();
-		var cacheMs = cacheTimer.ElapsedMilliSeconds;
+		using ( Sandbox.Diagnostics.Performance.Scope( "TargetScreen.MouseTrace.Cache" ) )
+			RefreshMeshCache();
 
 		if ( _cachedVertices is null || _cachedIndices is null || _cachedIndices.Length < 3 )
 		{
 			if ( DebugMouseTrace )
 				Log.Info( $"[TargetScreen] Reject mesh cache: vertices={_cachedVertices?.Length ?? 0} indices={_cachedIndices?.Length ?? 0}" );
-			UpdateDebugTracePerf( totalTimer.ElapsedMilliSeconds, cacheMs, 0f );
 			return false;
 		}
 
@@ -236,47 +227,46 @@ public class TargetScreen : Component, Component.DontExecuteOnServer, ITargetScr
 		var bestDistance = float.MaxValue;
 		var bestUv = Vector2.Zero;
 		var bestTriangle = -1;
-		var triangleTimer = Sandbox.Diagnostics.FastTimer.StartNew();
 
-		for ( int triStart = 0; triStart + 2 < _cachedIndices.Length; triStart += 3 )
+		using ( Sandbox.Diagnostics.Performance.Scope( "TargetScreen.MouseTrace.Triangles" ) )
 		{
-			var triangleIndex = triStart / 3;
-			if ( !IsTriangleMaterialMatch( triangleIndex ) )
-				continue;
+			for ( int triStart = 0; triStart + 2 < _cachedIndices.Length; triStart += 3 )
+			{
+				var triangleIndex = triStart / 3;
+				if ( !IsTriangleMaterialMatch( triangleIndex ) )
+					continue;
 
-			var i0 = _cachedIndices[triStart + 0];
-			var i1 = _cachedIndices[triStart + 1];
-			var i2 = _cachedIndices[triStart + 2];
-			if ( i0 >= _cachedVertices.Length || i1 >= _cachedVertices.Length || i2 >= _cachedVertices.Length )
-				continue;
+				var i0 = _cachedIndices[triStart + 0];
+				var i1 = _cachedIndices[triStart + 1];
+				var i2 = _cachedIndices[triStart + 2];
+				if ( i0 >= _cachedVertices.Length || i1 >= _cachedVertices.Length || i2 >= _cachedVertices.Length )
+					continue;
 
-			var v0 = _cachedVertices[i0];
-			var v1 = _cachedVertices[i1];
-			var v2 = _cachedVertices[i2];
+				var v0 = _cachedVertices[i0];
+				var v1 = _cachedVertices[i1];
+				var v2 = _cachedVertices[i2];
 
-			if ( !TryRayTriangleIntersection( localOrigin, localDirection, v0.Position, v1.Position, v2.Position, out var distance, out var barycentric ) )
-				continue;
+				if ( !TryRayTriangleIntersection( localOrigin, localDirection, v0.Position, v1.Position, v2.Position, out var distance, out var barycentric ) )
+					continue;
 
-			if ( distance > TraceDistance || distance >= bestDistance )
-				continue;
+				if ( distance > TraceDistance || distance >= bestDistance )
+					continue;
 
-			var triangleUv =
-				v0.TexCoord0 * barycentric.x +
-				v1.TexCoord0 * barycentric.y +
-				v2.TexCoord0 * barycentric.z;
+				var triangleUv =
+					v0.TexCoord0 * barycentric.x +
+					v1.TexCoord0 * barycentric.y +
+					v2.TexCoord0 * barycentric.z;
 
-			bestDistance = distance;
-			bestUv = triangleUv;
-			bestTriangle = triangleIndex;
+				bestDistance = distance;
+				bestUv = triangleUv;
+				bestTriangle = triangleIndex;
+			}
 		}
-
-		var triangleMs = triangleTimer.ElapsedMilliSeconds;
 
 		if ( bestTriangle < 0 )
 		{
 			if ( DebugMouseTrace )
 				Log.Info( $"[TargetScreen] No triangle hit. vertices={_cachedVertices.Length} indices={_cachedIndices.Length}" );
-			UpdateDebugTracePerf( totalTimer.ElapsedMilliSeconds, cacheMs, triangleMs );
 			return false;
 		}
 
@@ -298,35 +288,7 @@ public class TargetScreen : Component, Component.DontExecuteOnServer, ITargetScr
 		if ( DebugMouseTrace )
 			Log.Info( $"[TargetScreen] Final UV={uv} panelPos={panelPos}" );
 
-		UpdateDebugTracePerf( totalTimer.ElapsedMilliSeconds, cacheMs, triangleMs );
 		return true;
-	}
-
-	private void UpdateDebugTracePerf( double totalMs, double cacheMs, double triangleMs )
-	{
-		_tracePerfAccumMs += totalMs;
-		_tracePerfCacheAccumMs += cacheMs;
-		_tracePerfTrianglesAccumMs += triangleMs;
-		_tracePerfMaxMs = Math.Max( _tracePerfMaxMs, totalMs );
-		_tracePerfSamples++;
-
-		if ( _tracePerfLogTimer < 5f )
-			return;
-
-		var avgTotalMs = _tracePerfSamples > 0 ? _tracePerfAccumMs / _tracePerfSamples : 0d;
-		var avgCacheMs = _tracePerfSamples > 0 ? _tracePerfCacheAccumMs / _tracePerfSamples : 0d;
-		var avgTrianglesMs = _tracePerfSamples > 0 ? _tracePerfTrianglesAccumMs / _tracePerfSamples : 0d;
-		var callsPerSecond = _tracePerfLogTimer > 0f ? _tracePerfSamples / _tracePerfLogTimer : 0f;
-		var triangleCount = _cachedIndices?.Length / 3 ?? 0;
-
-		Log.Info( $"[TargetScreen] Trace perf avg={avgTotalMs:F3}ms max={_tracePerfMaxMs:F3}ms cache={avgCacheMs:F3}ms triangles={avgTrianglesMs:F3}ms calls={callsPerSecond:F1}/s tris={triangleCount}" );
-
-		_tracePerfAccumMs = 0d;
-		_tracePerfCacheAccumMs = 0d;
-		_tracePerfTrianglesAccumMs = 0d;
-		_tracePerfMaxMs = 0d;
-		_tracePerfSamples = 0;
-		_tracePerfLogTimer = 0f;
 	}
 
 	private void RefreshMeshCache()

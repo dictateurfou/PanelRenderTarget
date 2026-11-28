@@ -1,5 +1,6 @@
 ﻿using Sandbox;
 using Sandbox.Internal;
+using Sandbox.Diagnostics;
 using Sandbox.UI;
 using System.Collections.Generic;
 namespace PanelRenderTarget;
@@ -27,6 +28,8 @@ public class TargetPanelSystem : GameObjectSystem<TargetPanelSystem>
 	void UpdateAll()
 	{
 		if ( Application.IsDedicatedServer ) return;
+
+		using var scope = Performance.Scope( nameof( TargetPanelSystem ) );
 
 		var position = Scene.Camera.WorldPosition;
 		var frustrum = Scene.Camera.GetFrustum();

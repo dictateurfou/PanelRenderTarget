@@ -42,6 +42,8 @@ public class PanelSceneObject : SceneCustomObject
 
 	public override void RenderSceneObject()
 	{
+		using var scope = Sandbox.Diagnostics.Performance.Scope( "TargetScreen.Render" );
+
 		base.RenderSceneObject();
 		if ( !_texture.IsLoaded || !_panel.IsValid() )
 			return;
